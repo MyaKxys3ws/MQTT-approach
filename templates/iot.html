@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IoT Dashboard — TSOK Smart Home</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=Montserrat:wght@200;300;400;500;600&family=Bebas+Neue&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        /* ── IoT page theme ─────────────────────────────── */
+        body.iot-page {
+            background: var(--color-man-bg);
+            color: var(--color-man-text);
+        }
+
+        /* ── Hero banner ────────────────────────────────── */
+        .iot-hero {
+            background: linear-gradient(135deg, #0d0d0d 0%, #0a1628 50%, #0d0d0d 100%);
+            padding: calc(var(--top-h) + 64px) var(--pad-x) 64px;
+            position: relative;
+            overflow: hidden;
+        }
+        .iot-hero::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 20% 50%, rgba(0,136,255,0.12) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(201,149,110,0.08) 0%, transparent 40%);
+            pointer-events: none;
+        }
+        .iot-hero__grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: end;
+            gap: 32px;
+            position: relative;
+            z-index: 1;
+        }
+        .iot-hero__eyebrow {
+            font-family: var(--font-body);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: var(--color-accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .iot-hero__eyebrow::before {
+            content: '';
+            width: 32px; height: 1px;
+            background: var(--color-accent);
+            opacity: 0.6;
+        }
+        .iot-hero__title {
+            font-family: var(--font-brutal);
+            font-size: clamp(40px, 6vw, 88px);
+            line-height: 0.92;
+            color: var(--color-white);
+            margin-bottom: 20px;
+        }
+        .iot-hero__title span { color: var(--color-accent); }
+        .iot-hero__desc {
+            font-size: 14px;
+            font-weight: 300;
+            color: var(--color-man-muted);
+            max-width: 480px;
+            line-height: 1.7;
+        }
+        .mqtt-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.03);
+            backdrop-filter: blur(8px);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            color: var(--color-man-muted);
+            white-space: nowrap;
+        }
+        .mqtt-badge__dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #444;
+            transition: background 0.4s, box-shadow 0.4s;
+            flex-shrink: 0;
+        }
+        .mqtt-badge__dot.connected {
+            background: #22c55e;
+            box-shadow: 0 0 8px rgba(34,197,94,0.5);
+            animation: pulse-green 2s ease-in-out infinite;
+        }
+        .mqtt-badge__dot.error {
+            background: #ef4444;
+        }
+        @keyframes pulse-green {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ── Stats bar ──────────────────────────────────── */
+        .iot-stats {
+            background: rgba(255,255,255,0.02);
+            border-top: 1px solid var(--color-man-border);
+            border-bottom: 1px solid var(--color-man-border);
+            padding: 0 var(--pad-x);
+        }
+        .iot-stats__inner {
+            display: flex;
+            align-items: stretch;
+            max-width: calc(1400px + 2 * var(--pad-x));
+            margin: 0 auto;
+        }
+        .stat-item {
+            padding: 20px 32px 20px 0;
+            border-right: 1px solid var(--color-man-border);
+            margin-right: 32px;
+        }
+        .stat-item:last-child { border-right: none; margin-right: 0; }
+        .stat-item__val {
+            font-family: var(--font-brutal);
+            font-size: 28px;
+            color: var(--color-white);
+            line-height: 1;
+            transition: color 0.3s;
+        }
+        .stat-item__lbl {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--color-man-muted);
+            margin-top: 4px;
+        }
+
+        /* ── Main layout ────────────────────────────────── */
+        .iot-main {
+            padding: 48px var(--pad-x) 96px;
+            max-width: calc(1400px + 2 * var(--pad-x));
+            margin: 0 auto;
+        }
+
+        /* ── Section header ─────────────────────────────── */
+        .iot-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+        }
+        .iot-section-title {
+            font-family: var(--font-brutal);
+            font-size: 22px;
+            letter-spacing: 0.06em;
+            color: var(--color-white);
+        }
+        .iot-section-sub {
+            font-size: 11px;
+            font-weight: 400;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--color-man-muted);
+            margin-top: 3px;
+        }
+
+        /* ── Device grid ────────────────────────────────── */
+        .devices-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 16px;
+            margin-bottom: 56px;
+        }
+
+        /* ── Device card ────────────────────────────────── */
+        .device-card {
+            background: var(--color-dark-card);
+            border: 1px solid var(--color-dark-border);
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.25s, transform 0.2s;
+        }
+        .device-card:hover {
+            border-color: rgba(255,255,255,0.15);
+            transform: translateY(-2px);
+        }
+        .device-card.is-on {
+            border-color: rgba(0,136,255,0.3);
+            background: linear-gradient(135deg, #1a1a1a 0%, #0d1520 100%);
+        }
+        .device-card.is-offline {
+            opacity: 0.45;
+        }
+        .device-card__accent {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: var(--color-accent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .device-card.is-on .device-card__accent { opacity: 1; }
+
+        .device-card__top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .device-card__icon-wrap {
+            width: 44px; height: 44px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,0.05);
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+        .device-card.is-on .device-card__icon-wrap {
+            background: rgba(0,136,255,0.12);
+        }
+
+        .device-card__meta { flex: 1; padding: 0 14px; }
+        .device-card__name {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--color-white);
+            line-height: 1.3;
+        }
+        .device-card__room {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--color-man-muted);
+            margin-top: 3px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        /* Online/offline badge */
+        .device-card__online {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            color: var(--color-man-muted);
+            cursor: pointer;
+            user-select: none;
+            padding: 4px 8px;
+            border: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+        .device-card__online:hover { border-color: rgba(255,255,255,0.1); }
+        .device-card__online-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #444;
+            flex-shrink: 0;
+        }
+        .device-card__online-dot.is-online {
+            background: #22c55e;
+            box-shadow: 0 0 6px rgba(34,197,94,0.4);
+        }
+
+        /* State badge */
+        .device-card__state-badge {
+            font-family: var(--font-brutal);
+            font-size: 13px;
+            letter-spacing: 0.12em;
+            padding: 5px 12px;
+            background: rgba(255,255,255,0.05);
+            color: var(--color-man-muted);
+            transition: all 0.25s;
+            display: inline-block;
+        }
+        .device-card.is-on .device-card__state-badge {
+            background: rgba(0,136,255,0.15);
+            color: var(--color-accent);
+        }
+        .device-card__state-badge.state-locked { color: #ef4444; background: rgba(239,68,68,0.1); }
+        .device-card__state-badge.state-unlocked { color: #22c55e; background: rgba(34,197,94,0.1); }
+        .device-card__state-badge.state-alarm { color: #f97316; background: rgba(249,115,22,0.15); animation: blink 0.8s ease-in-out infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        /* Controls area */
+        .device-card__controls {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Toggle switch */
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .toggle-label {
+            font-size: 12px;
+            font-weight: 400;
+            color: var(--color-man-muted);
+            letter-spacing: 0.06em;
+        }
+        .toggle-switch {
+            position: relative;
+            width: 44px; height: 24px;
+            cursor: pointer;
+        }
+        .toggle-switch input { display: none; }
+        .toggle-switch__track {
+            position: absolute;
+            inset: 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            transition: background 0.25s;
+        }
+        .toggle-switch input:checked + .toggle-switch__track {
+            background: var(--color-accent);
+        }
+        .toggle-switch__thumb {
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 18px; height: 18px;
+            background: white;
+            border-radius: 50%;
+            transition: transform 0.25s var(--ease-spring);
+            pointer-events: none;
+        }
+        .toggle-switch input:checked ~ .toggle-switch__thumb {
+            transform: translateX(20px);
+        }
+
+        /* Slider control */
+        .slider-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .slider-row-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .slider-lbl {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--color-man-muted);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .slider-val {
+            font-family: var(--font-brutal);
+            font-size: 15px;
+            color: var(--color-white);
+        }
+        input[type=range].iot-range {
+            -webkit-appearance: none;
+            width: 100%; height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type=range].iot-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: var(--color-accent);
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+        input[type=range].iot-range::-webkit-slider-thumb:hover {
+            transform: scale(1.3);
+        }
+
+        /* Color picker */
+        .color-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .color-lbl {
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--color-man-muted);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            flex: 1;
+        }
+        input[type=color].iot-color {
+            width: 32px; height: 32px;
+            border: none; padding: 0;
+            background: none;
+            cursor: pointer;
+            border-radius: 0;
+        }
+
+        /* Lock button */
+        .lock-btn-row { display: flex; gap: 8px; }
+        .lock-btn {
+            flex: 1;
+            padding: 9px 0;
+            font-family: var(--font-body);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--color-man-muted);
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .lock-btn:hover { border-color: rgba(255,255,255,0.3); color: var(--color-white); }
+        .lock-btn.active-lock { border-color: #ef4444; color: #ef4444; }
+        .lock-btn.active-unlock { border-color: #22c55e; color: #22c55e; }
+
+        /* Sensor card extras */
+        .sensor-values {
+            display: flex;
+            gap: 20px;
+            margin-top: 16px;
+        }
+        .sensor-val-item { flex: 1; }
+        .sensor-val-item__num {
+            font-family: var(--font-brutal);
+            font-size: 26px;
+            color: var(--color-white);
+            line-height: 1;
+        }
+        .sensor-val-item__unit {
+            font-size: 12px;
+            color: var(--color-accent);
+            margin-left: 3px;
+        }
+        .sensor-val-item__lbl {
+            font-size: 10px;
+            font-weight: 400;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--color-man-muted);
+            margin-top: 4px;
+        }
+
+        /* MQTT topic chip */
+        .mqtt-topic-chip {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--color-dark-border);
+            font-size: 10px;
+            font-weight: 400;
+            color: rgba(255,255,255,0.2);
+            letter-spacing: 0.04em;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .mqtt-topic-chip svg { flex-shrink: 0; opacity: 0.4; }
+
+        /* ── MQTT Log panel ─────────────────────────────── */
+        .iot-log-panel {
+            background: #0a0a0a;
+            border: 1px solid var(--color-dark-border);
+            padding: 0;
+            overflow: hidden;
+        }
+        .iot-log-panel__header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--color-dark-border);
+            background: rgba(255,255,255,0.02);
+        }
+        .iot-log-panel__title {
+            font-family: var(--font-brutal);
+            font-size: 15px;
+            letter-spacing: 0.1em;
+            color: var(--color-white);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .log-live-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: pulse-green 1.5s ease-in-out infinite;
+        }
+        .log-clear-btn {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--color-man-muted);
+            cursor: pointer;
+            padding: 4px 10px;
+            border: 1px solid rgba(255,255,255,0.08);
+            transition: all 0.2s;
+        }
+        .log-clear-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--color-white); }
+        .iot-log-list {
+            height: 220px;
+            overflow-y: auto;
+            padding: 8px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 11.5px;
+        }
+        .iot-log-list::-webkit-scrollbar { width: 4px; }
+        .iot-log-list::-webkit-scrollbar-track { background: transparent; }
+        .iot-log-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); }
+        .log-entry {
+            display: grid;
+            grid-template-columns: 80px 1fr auto;
+            gap: 12px;
+            padding: 5px 20px;
+            align-items: baseline;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            animation: log-in 0.25s ease-out;
+        }
+        @keyframes log-in {
+            from { opacity: 0; transform: translateX(-8px); }
+            to   { opacity: 1; transform: none; }
+        }
+        .log-entry__time { color: rgba(255,255,255,0.25); }
+        .log-entry__msg  { color: rgba(255,255,255,0.65); }
+        .log-entry__topic { color: rgba(0,136,255,0.5); font-size: 10px; }
+        .log-entry.log-ok    .log-entry__msg { color: #22c55e; }
+        .log-entry.log-error .log-entry__msg { color: #ef4444; }
+        .log-entry.log-info  .log-entry__msg { color: var(--color-accent); }
+
+        /* ── API reference section ──────────────────────── */
+        .api-ref-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 12px;
+            margin-bottom: 56px;
+        }
+        .api-ref-card {
+            background: var(--color-dark-card);
+            border: 1px solid var(--color-dark-border);
+            padding: 18px 20px;
+        }
+        .api-ref-card__method {
+            display: inline-block;
+            font-family: var(--font-brutal);
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            padding: 2px 8px;
+            margin-bottom: 8px;
+        }
+        .method-get  { background: rgba(34,197,94,0.12); color: #22c55e; }
+        .method-post { background: rgba(0,136,255,0.12); color: var(--color-accent); }
+        .api-ref-card__path {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: var(--color-white);
+            margin-bottom: 6px;
+            word-break: break-all;
+        }
+        .api-ref-card__desc {
+            font-size: 11px;
+            color: var(--color-man-muted);
+            line-height: 1.6;
+        }
+
+        /* ── Loading skeleton ───────────────────────────── */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%);
+            background-size: 200% 100%;
+            animation: skeleton-anim 1.5s infinite;
+            border-radius: 2px;
+        }
+        @keyframes skeleton-anim {
+            0%   { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        /* ── Spinner ────────────────────────────────────── */
+        .card-spinner {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(13,13,13,0.7);
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .card-spinner.active { display: flex; }
+        .spinner-ring {
+            width: 24px; height: 24px;
+            border: 2px solid rgba(255,255,255,0.1);
+            border-top-color: var(--color-accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── Toast override for dark bg ─────────────────── */
+        .toast-container .toast {
+            background: #1a1a1a;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--color-white);
+        }
+
+        /* ── Responsive ─────────────────────────────────── */
+        @media (max-width: 768px) {
+            .iot-hero__grid { grid-template-columns: 1fr; }
+            .iot-stats__inner { flex-wrap: wrap; }
+            .stat-item { padding: 16px 20px 16px 0; }
+            .devices-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body class="iot-page theme-dark">
+
+{% include "_header.html" %}
+
+<!-- ═══ HERO ═══════════════════════════════════════════════════════ -->
+<section class="iot-hero">
+    <div class="iot-hero__grid container">
+        <div>
+            <div class="iot-hero__eyebrow">IoT · MQTT · FastAPI simulation</div>
+            <h1 class="iot-hero__title">
+                SMART<br><span>HOME</span><br>PANEL
+            </h1>
+            <p class="iot-hero__desc">
+                Симуляция управления IoT-устройствами через REST API + MQTT брокер.<br>
+                Состояния устройств публикуются в реальном времени на <code style="color:var(--color-accent);font-size:12px;">broker.hivemq.com</code>
+            </p>
+        </div>
+        <div>
+            <div class="mqtt-badge" id="mqttBadge">
+                <div class="mqtt-badge__dot" id="mqttDot"></div>
+                <span id="mqttStatus">MQTT · проверка...</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ═══ STATS BAR ══════════════════════════════════════════════════ -->
+<div class="iot-stats">
+    <div class="iot-stats__inner">
+        <div class="stat-item">
+            <div class="stat-item__val" id="statTotal">—</div>
+            <div class="stat-item__lbl">Устройств</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-item__val" id="statOnline" style="color:var(--color-accent)">—</div>
+            <div class="stat-item__lbl">Онлайн</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-item__val" id="statActive">—</div>
+            <div class="stat-item__lbl">Активно</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-item__val" id="statBroker" style="font-size:14px;color:var(--color-man-muted)">broker.hivemq.com</div>
+            <div class="stat-item__lbl">MQTT брокер</div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ MAIN ════════════════════════════════════════════════════════ -->
+<main class="iot-main">
+
+    <!-- Devices -->
+    <div class="iot-section-header">
+        <div>
+            <div class="iot-section-title">УСТРОЙСТВА</div>
+            <div class="iot-section-sub">Управление в реальном времени</div>
+        </div>
+        <button class="btn btn--outline-light" id="refreshBtn" onclick="loadDevices()" style="font-size:12px;padding:10px 20px;">
+            ↻ Обновить
+        </button>
+    </div>
+
+    <div class="devices-grid" id="devicesGrid">
+        <!-- карточки рендерятся JS -->
+        <div class="device-card skeleton" style="height:220px;"></div>
+        <div class="device-card skeleton" style="height:220px;"></div>
+        <div class="device-card skeleton" style="height:220px;"></div>
+    </div>
+
+    <!-- MQTT log -->
+    <div class="iot-section-header">
+        <div>
+            <div class="iot-section-title">MQTT LOG</div>
+            <div class="iot-section-sub">Команды и события</div>
+        </div>
+    </div>
+    <div class="iot-log-panel" style="margin-bottom:56px;">
+        <div class="iot-log-panel__header">
+            <div class="iot-log-panel__title">
+                <div class="log-live-dot"></div>
+                Live feed
+            </div>
+            <button class="log-clear-btn" onclick="clearLog()">Очистить</button>
+        </div>
+        <div class="iot-log-list" id="logList"></div>
+    </div>
+
+    <!-- API reference -->
+    <div class="iot-section-header">
+        <div>
+            <div class="iot-section-title">REST API</div>
+            <div class="iot-section-sub">Эндпоинты курсовой работы</div>
+        </div>
+    </div>
+    <div class="api-ref-grid">
+        <div class="api-ref-card">
+            <div class="api-ref-card__method method-get">GET</div>
+            <div class="api-ref-card__path">/api/iot/devices</div>
+            <div class="api-ref-card__desc">Список всех устройств с текущим состоянием.</div>
+        </div>
+        <div class="api-ref-card">
+            <div class="api-ref-card__method method-get">GET</div>
+            <div class="api-ref-card__path">/api/iot/devices/:id</div>
+            <div class="api-ref-card__desc">Состояние одного устройства по идентификатору.</div>
+        </div>
+        <div class="api-ref-card">
+            <div class="api-ref-card__method method-post">POST</div>
+            <div class="api-ref-card__path">/api/iot/devices/:id/command</div>
+            <div class="api-ref-card__desc">Отправить команду. Body: <code style="color:var(--color-accent)">{"action":"on","value":80}</code>. Публикует состояние в MQTT.</div>
+        </div>
+        <div class="api-ref-card">
+            <div class="api-ref-card__method method-post">POST</div>
+            <div class="api-ref-card__path">/api/iot/devices/:id/online</div>
+            <div class="api-ref-card__desc">Симулировать обрыв/восстановление связи. Body: <code style="color:var(--color-accent)">{"online":false}</code>.</div>
+        </div>
+        <div class="api-ref-card">
+            <div class="api-ref-card__method method-get">GET</div>
+            <div class="api-ref-card__path">/api/iot/mqtt/status</div>
+            <div class="api-ref-card__desc">Статус подключения к MQTT брокеру (broker.hivemq.com:1883).</div>
+        </div>
+    </div>
+
+</main>
+
+<!-- ═══ FOOTER (тот же что на всём сайте) ══════════════════════════ -->
+<footer class="footer">
+    <div class="container">
+        <div class="footer__grid">
+            <div>
+                <a href="index" class="footer__logo">TSOK<span class="footer__logo-sub">boutique</span></a>
+                <span class="footer__tagline">Два бренда. Одна философия.</span>
+                <div class="footer__brand-links">
+                    <a href="catalog" class="footer__link">цок-цок / Pearl by Tais</a>
+                    <a href="catalog-homme" class="footer__link">INTELEGENTOFF</a>
+                    <a href="subscription" class="footer__link text-gold">TSOK BOX</a>
+                </div>
+            </div>
+            <div>
+                <div class="footer__col-title">Pearl by Tais</div>
+                <nav class="footer__nav">
+                    <a href="catalog">Все продукты</a>
+                    <a href="subscription">TSOK BOX</a>
+                </nav>
+            </div>
+            <div>
+                <div class="footer__col-title">INTELEGENTOFF</div>
+                <nav class="footer__nav">
+                    <a href="catalog-homme">Все продукты</a>
+                </nav>
+            </div>
+            <div>
+                <div class="footer__col-title">Бутик</div>
+                <nav class="footer__nav">
+                    <a href="index#our-story">О нас</a>
+                    <a href="iot" class="text-accent">IoT Demo</a>
+                </nav>
+            </div>
+        </div>
+        <div class="footer__bottom">
+            <span>© 2026 TSOK Boutique</span>
+            <div class="footer__legal">
+                <a href="#">Политика конфиденциальности</a>
+                <a href="#">Публичная оферта</a>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<!-- overlays (нужны для script.js) -->
+<div class="global-overlay" id="globalOverlay"></div>
+<div class="cart-drawer" id="cartDrawer">
+    <div class="cart-drawer__header">
+        <h3 class="cart-drawer__title">Корзина</h3>
+        <button class="close-btn" id="cartCloseBtn" aria-label="Закрыть">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+    <div class="cart-drawer__scroll">
+        <div id="cartItemsContainer">
+            <p class="cart-empty" id="emptyCartMessage">Ваша корзина пуста</p>
+        </div>
+    </div>
+    <div class="cart-drawer__footer">
+        <div class="cart-subtotal"><span>Итого</span><span id="cartTotalSum">0 BYN</span></div>
+        <a href="checkout" class="btn btn--dark w-100">Оформить заказ</a>
+    </div>
+</div>
+<div class="mobile-menu" id="mobileMenu">
+    <div class="mobile-menu__header">
+        <div class="logo-main"><span class="logo-main__title">TSOK</span></div>
+        <button class="close-btn" id="mobileMenuClose">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+    </div>
+    <div class="mobile-menu__body">
+        <nav class="mobile-nav">
+            <a href="index" class="mobile-nav__link">Главная</a>
+            <a href="catalog" class="mobile-nav__link">Pearl by Tais</a>
+            <a href="catalog-homme" class="mobile-nav__link">INTELEGENTOFF</a>
+            <a href="subscription" class="mobile-nav__link text-gold">TSOK BOX</a>
+            <a href="iot" class="mobile-nav__link text-accent">IoT Demo</a>
+        </nav>
+    </div>
+</div>
+<div id="toastContainer" class="toast-container"></div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='iot.js') }}"></script>
+
+<script>
+/* Scroll header solid */
+document.addEventListener('DOMContentLoaded', () => {
+    const hg = document.getElementById('headerGroup');
+    if (hg) {
+        hg.classList.add('is-solid');
+        window.addEventListener('scroll', () => {
+            hg.classList.toggle('is-solid', window.scrollY > 10);
+        }, { passive: true });
+    }
+});
+</script>
+</body>
+</html>

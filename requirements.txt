@@ -1,0 +1,5 @@
+Flask==3.0.3
+python-dotenv==1.2.2
+psycopg[binary]==3.2.3
+yookassa==3.10.1
+paho-mqtt==1.6.1
